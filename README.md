@@ -345,3 +345,13 @@ All product names, logos, brands, and registered trademarks mentioned within thi
 Licensed under the [Apache License, Version 2.0](LICENSE).
 
 **Rationale**: Apache-2.0 was selected over copyleft licenses (such as AGPL-3.0) because customer service platforms must integrate with proprietary enterprise telephony hardware, on-premise PBXs, and custom CRM databases. Apache-2.0 provides broad commercial flexibility while preserving patent protections, contributor attribution, and limitation of liability.
+
+---
+
+## Production Deployment & Custom Engineering
+
+Need this platform deployed privately in your VPC, integrated with internal systems, or reviewed for production readiness?
+
+- **Architecture Case Study:** [https://adamblansett.com/portfolio/ai-customer-service/](https://adamblansett.com/portfolio/ai-customer-service/)
+- **Related Solution / Service:** [Private Self-Hosted AI Solutions](https://adamblansett.com/solutions/)
+- **Next Steps:** [Book a free 30-minute call](https://adamblansett.com/book/) or start with a fixed-scope [48-Hour Codebase Audit ($2,500)](https://adamblansett.com/services/#codebase-audit). Size your private GPU stack with the [LLM GPU & VRAM Calculator](https://adamblansett.com/tools/llm-gpu-calculator/).
