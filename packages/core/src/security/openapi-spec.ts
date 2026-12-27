@@ -139,6 +139,44 @@ export function generateOpenApiSpec(baseUrl = 'http://localhost:3001') {
           responses: { '200': { description: 'Formatted Slack Block Kit, Teams Adaptive Card & PagerDuty payloads' } },
         },
       },
+      '/api/v1/tenants/{tenantId}/crm/webhook-presets': {
+        get: {
+          tags: ['PCI-DSS Payments, CSAT & Incidents'],
+          summary: 'List built-in CRM webhook presets (HubSpot, Salesforce, Zendesk, generic)',
+          security: [{ bearerAuth: [] }],
+          responses: { '200': { description: 'CRM webhook preset schemas and retry/signing policies' } },
+        },
+      },
+      '/api/v1/tenants/{tenantId}/crm/webhook-presets/preview': {
+        post: {
+          tags: ['PCI-DSS Payments, CSAT & Incidents'],
+          summary: 'Validate SSRF-safe URL, redact PII, and build signed CRM webhook request preview',
+          security: [{ bearerAuth: [] }],
+          responses: {
+            '200': { description: 'Signed, PII-redacted CRM webhook preview' },
+            '400': { description: 'Invalid preset or SSRF-blocked URL' },
+          },
+        },
+      },
+      '/api/v1/tenants/{tenantId}/crm/webhook-presets/dispatch': {
+        post: {
+          tags: ['PCI-DSS Payments, CSAT & Incidents'],
+          summary: 'Dispatch signed, idempotent CRM webhook with bounded exponential retries',
+          security: [{ bearerAuth: [] }],
+          responses: {
+            '200': { description: 'Webhook delivery receipt' },
+            '400': { description: 'Invalid preset or SSRF-blocked URL' },
+          },
+        },
+      },
+      '/api/v1/tenants/{tenantId}/telephony/barge-in/benchmark': {
+        post: {
+          tags: ['Telephony & Carrier Webhooks'],
+          summary: 'Run deterministic sub-500ms Twilio & FreeSWITCH barge-in latency benchmark',
+          security: [{ bearerAuth: [] }],
+          responses: { '200': { description: 'p50/p95/p99 barge-in latency report and SLA pass status' } },
+        },
+      },
     },
   };
 }

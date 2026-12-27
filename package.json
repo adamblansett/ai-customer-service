@@ -18,6 +18,7 @@
     "db:rollback": "npx tsx scripts/cli/db-migrate.ts down",
     "db:rls": "npx tsx scripts/cli/db-migrate.ts rls",
     "eval:gate": "npx tsx scripts/cli/run-eval-gate.ts",
+    "bench:barge-in": "npx tsx scripts/cli/run-barge-in-benchmark.ts",
     "test:e2e": "npx playwright test"
   },
   "devDependencies": {

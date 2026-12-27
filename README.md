@@ -71,13 +71,12 @@ An open-source, self-hosted, Docker-first AI customer-service and contact-center
     - **3-Tier AI Resolution (`TenantAiResolver`)**: Automatically uses (1) Tenant BYOK cloud credentials if configured $\rightarrow$ (2) Built-In Open-Weights AI container (`builtin-ai` in `docker-compose.yml`) $\rightarrow$ (3) Zero-downtime deterministic RAG fail-safe (`ResilientBuiltInAiProvider`).
     - First-class providers for **Ollama** (`OllamaAiProvider` with native function/tool calling) and **vLLM** (`VllmAiProvider`, 131k context window).
 
-12. **Bidirectional WebSocket Media Streaming & Sub-500ms Barge-In**:
-    - `MediaStreamGateway` and `MediaStreamSession` for real-time Twilio and FreeSWITCH audio streams.
-    - Immediate audio cancellation (`clear` message frame) when caller interrupts assistant speech.
+12. **Bidirectional WebSocket Media Streaming & Sub-500ms Barge-In Benchmark**:
+    - `MediaStreamGateway`, `MediaStreamSession` (ITU-T G.711 μ-law RMS VAD), and `SpeechPipeline` (`AbortController` TTS stream cancel) for real-time Twilio (`clear`) and FreeSWITCH ESL/WebSocket (`uuid_break`) streams.
+    - Deterministic latency benchmark harness (`BargeInBenchmarkHarness` & `npm run bench:barge-in`) verifying `p95 < 500ms` SLA ([Barge-In Benchmark Report](docs/BARGE_IN_BENCHMARK.md)).
 
-13. **External CRM & Helpdesk Webhook Dispatcher**:
-    - `CrmDispatcher` automatically forwards callback requests to HubSpot Tickets, Zendesk, Salesforce Cases, and Zapier/Make webhooks.
-    - HMAC-SHA256 request signing (`X-Customer-Service-Signature`) and bearer token authentication.
+13. **External CRM & Helpdesk Webhook Presets & Dispatcher**:
+    - Typed CRM webhook presets (`CRM_WEBHOOK_PRESETS`, `buildCrmWebhookRequest`, `CrmWebhookPresetDispatcher`) for **HubSpot**, **Salesforce**, **Zendesk**, and **Generic Signed Webhooks** with SSRF-safe HTTPS validation, automatic PII redaction, deterministic `Idempotency-Key` retries, and preset-native HMAC-SHA256 signing & constant-time verification (`X-HubSpot-Signature-v3`, `X-Salesforce-Signature`, `X-Zendesk-Webhook-Signature`, `X-Customer-Service-Signature`).
 
 14. **SaaS Billing & Consumption Metering Engine**:
     - `UsageMeter` with multi-tier subscription quotas (`Starter`, `Pro`, `Enterprise`).
