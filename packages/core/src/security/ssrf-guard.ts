@@ -73,12 +73,39 @@ export class SsrfGuard {
       }
     }
 
-    // Check IPv6 loopback / unique-local / link-local
+    // Check IPv6 loopback / unspecified / unique-local / link-local / IPv4-mapped
     if (host.includes(':')) {
-      if (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80')) {
+      if (
+        host === '::' ||
+        host === '::1' ||
+        host.startsWith('fc') ||
+        host.startsWith('fd') ||
+        host.startsWith('fe80')
+      ) {
         throw new SsrfViolationError(
           `SSRFBlocked: Access to private or loopback IPv6 address '${host}' is forbidden.`
         );
+      }
+
+      // Check IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1 or Node URL normalized ::ffff:7f00:1)
+      if (host.startsWith('::ffff:')) {
+        const mapped = host.slice('::ffff:'.length);
+        let mappedIpv4: string | null = null;
+        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(mapped)) {
+          mappedIpv4 = mapped;
+        } else {
+          const hexParts = mapped.split(':');
+          if (hexParts.length === 2) {
+            const hi = parseInt(hexParts[0], 16);
+            const lo = parseInt(hexParts[1], 16);
+            if (!Number.isNaN(hi) && !Number.isNaN(lo)) {
+              mappedIpv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+            }
+          }
+        }
+        if (mappedIpv4) {
+          SsrfGuard.assertSafeExternalUrl(`${parsed.protocol}//${mappedIpv4}/`);
+        }
       }
     }
 

@@ -168,6 +168,9 @@ export class SpeechPipeline extends EventEmitter {
   private stt: SttProvider;
   private tts: TtsProvider;
   private audioBuffer: string[] = [];
+  private activeSpeechController: AbortController | null = null;
+  private isSpeaking: boolean = false;
+  private cancelledSpeechCount: number = 0;
 
   constructor(options: {
     session: MediaStreamSession;
@@ -183,9 +186,10 @@ export class SpeechPipeline extends EventEmitter {
       this.handleIncomingChunk(chunk.payload);
     });
 
-    this.session.on('bargeIn', () => {
+    this.session.on('bargeIn', (info?: { protocol?: string; command?: string }) => {
       this.audioBuffer = [];
-      this.emit('interrupted');
+      this.cancelActiveSpeech('barge_in');
+      this.emit('interrupted', info);
     });
   }
 
@@ -193,6 +197,29 @@ export class SpeechPipeline extends EventEmitter {
     this.audioBuffer.push(chunkBase64);
     // Emit chunk accumulated event
     this.emit('audioBuffered', { totalChunks: this.audioBuffer.length });
+  }
+
+  /**
+   * Immediately aborts any in-flight TTS synthesis or frame streaming.
+   * Returns true if an active TTS stream was cancelled.
+   */
+  public cancelActiveSpeech(reason: string = 'barge_in'): boolean {
+    const wasSpeaking = this.isSpeaking || this.activeSpeechController !== null;
+    if (this.activeSpeechController && !this.activeSpeechController.signal.aborted) {
+      this.activeSpeechController.abort(reason);
+    }
+    this.activeSpeechController = null;
+    this.isSpeaking = false;
+
+    if (wasSpeaking) {
+      this.cancelledSpeechCount++;
+      this.emit('ttsCancelled', {
+        reason,
+        cancelledSpeechCount: this.cancelledSpeechCount,
+        timestampNs: process.hrtime.bigint(),
+      });
+    }
+    return wasSpeaking;
   }
 
   /**
@@ -209,12 +236,62 @@ export class SpeechPipeline extends EventEmitter {
 
   /**
    * Converts assistant text response into speech and plays it over the media stream.
+   * Aborts playback cleanly if a barge-in interrupt arrives mid-synthesis.
    */
   public async speakText(text: string, voice?: string): Promise<TtsSynthesisResult> {
+    const controller = new AbortController();
+    this.activeSpeechController = controller;
+    this.isSpeaking = true;
+
     const result = await this.tts.synthesizeSpeech(text, voice);
+
+    if (controller.signal.aborted) {
+      return result;
+    }
+
     this.session.sendAudio(result.audioBase64);
     this.emit('spoke', { text, durationMs: result.durationMs });
     return result;
+  }
+
+  /**
+   * Streams pre-synthesized audio frames sequentially to the caller until completion
+   * or immediate cancellation via caller barge-in.
+   */
+  public async streamSpeechChunks(
+    chunks: string[],
+    options?: { onChunkSent?: (index: number) => void }
+  ): Promise<{ chunksSent: number; cancelled: boolean; totalChunks: number }> {
+    const controller = new AbortController();
+    this.activeSpeechController = controller;
+    this.isSpeaking = true;
+
+    let chunksSent = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      if (controller.signal.aborted) {
+        return { chunksSent, cancelled: true, totalChunks: chunks.length };
+      }
+      this.session.sendAudio(chunks[i]);
+      chunksSent++;
+      options?.onChunkSent?.(i);
+      if (controller.signal.aborted) {
+        return { chunksSent, cancelled: true, totalChunks: chunks.length };
+      }
+    }
+
+    if (this.activeSpeechController === controller) {
+      this.activeSpeechController = null;
+      this.isSpeaking = false;
+    }
+    return { chunksSent, cancelled: false, totalChunks: chunks.length };
+  }
+
+  public getBargeInMetrics() {
+    return {
+      isSpeaking: this.isSpeaking,
+      cancelledSpeechCount: this.cancelledSpeechCount,
+      bufferedInboundChunks: this.audioBuffer.length,
+    };
   }
 }
 
