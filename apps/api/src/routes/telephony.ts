@@ -8,12 +8,14 @@ import {
   PlivoAdapter,
   VoiceCallSimulator,
   ResilientBuiltInAiProvider,
+  WebRtcVoiceSandbox,
 } from '@customer-service/core';
 
 export function createTelephonyRouter(db: DatabaseInstance): Router {
   const router = Router();
   // Uses Built-In Qwen 2.5 Instruct (Apache 2.0) with automatic zero-downtime fail-safe
   const defaultSimulator = new VoiceCallSimulator(db, new ResilientBuiltInAiProvider());
+  const webrtcSandbox = new WebRtcVoiceSandbox();
 
   // POST /api/v1/voice/inbound - Twilio Inbound Voice Webhook
   router.post('/inbound', async (req: Request, res: Response): Promise<void> => {
@@ -185,6 +187,61 @@ export function createTelephonyRouter(db: DatabaseInstance): Router {
 
     res.setHeader('Content-Type', 'text/xml');
     res.send(fallback.twiml);
+  });
+
+  // POST /api/v1/voice/webrtc/sessions - Create WebRTC voice sandbox session
+  router.post('/webrtc/sessions', (req: Request, res: Response): void => {
+    const tenantId = String(req.body?.tenantId || req.query.tenantId || 'tenant_demo_sandbox');
+    const session = webrtcSandbox.createSession(tenantId);
+    res.status(201).json(session);
+  });
+
+  // GET /api/v1/voice/webrtc/sessions/:sessionId - Inspect sandbox session
+  router.get('/webrtc/sessions/:sessionId', (req: Request, res: Response): void => {
+    const session = webrtcSandbox.getSession(String(req.params.sessionId));
+    if (!session) {
+      res.status(404).json({ error: 'WebRTC sandbox session not found' });
+      return;
+    }
+    res.status(200).json(session);
+  });
+
+  // POST /api/v1/voice/webrtc/sessions/:sessionId/offer - Negotiate SDP offer/answer
+  router.post('/webrtc/sessions/:sessionId/offer', (req: Request, res: Response): void => {
+    try {
+      const session = webrtcSandbox.negotiateOffer(
+        String(req.params.sessionId),
+        String(req.body?.sdp || '')
+      );
+      res.status(200).json(session);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(msg.includes('not found') ? 404 : 400).json({ error: msg });
+    }
+  });
+
+  // POST /api/v1/voice/webrtc/sessions/:sessionId/barge-in - Simulate/measure caller barge-in
+  router.post('/webrtc/sessions/:sessionId/barge-in', (req: Request, res: Response): void => {
+    try {
+      const result = webrtcSandbox.recordBargeIn(String(req.params.sessionId), {
+        callerText: req.body?.callerText,
+        simulatedLatencyMs: req.body?.simulatedLatencyMs,
+      });
+      res.status(200).json(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(msg.includes('not found') ? 404 : 400).json({ error: msg });
+    }
+  });
+
+  // DELETE /api/v1/voice/webrtc/sessions/:sessionId - Tear down sandbox session
+  router.delete('/webrtc/sessions/:sessionId', (req: Request, res: Response): void => {
+    const closed = webrtcSandbox.closeSession(String(req.params.sessionId));
+    if (!closed) {
+      res.status(404).json({ error: 'WebRTC sandbox session not found' });
+      return;
+    }
+    res.status(200).json(closed);
   });
 
   return router;

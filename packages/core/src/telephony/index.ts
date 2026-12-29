@@ -10,3 +10,4 @@ export * from './plivo-adapter.js';
 export * from './amd.js';
 export * from './widget-sdk.js';
 export * from './barge-in-benchmark.js';
+export * from './webrtc-sandbox.js';
